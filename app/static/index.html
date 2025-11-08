@@ -1,0 +1,73 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8"/>
+  <title>CSV Uploader</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; }
+    #uploadBox { border: 2px dashed #ccc; padding: 20px; margin-bottom: 20px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px; border: 1px solid #ddd; text-align: left; }
+    .status-pending { color: orange; }
+    .status-processing { color: blue; }
+    .status-completed { color: green; }
+    .status-failed { color: red; }
+  </style>
+</head>
+<body>
+  <h1>CSV Uploader</h1>
+
+  <div id="uploadBox">
+    <input type="file" id="fileInput" accept=".csv"/>
+    <button id="uploadBtn">Upload File</button>
+    <div id="msg"></div>
+  </div>
+
+  <h2>Recent uploads</h2>
+  <table id="uploadsTable">
+    <thead><tr><th>Time</th><th>File</th><th>Status</th><th>Rows</th><th>Error</th></tr></thead>
+    <tbody></tbody>
+  </table>
+
+<script>
+async function fetchUploads() {
+  const res = await fetch("/uploads");
+  const data = await res.json();
+  const tbody = document.querySelector("#uploadsTable tbody");
+  tbody.innerHTML = "";
+  data.forEach(u => {
+    const tr = document.createElement("tr");
+    tr.innerHTML = `<td>${new Date(u.created_at).toLocaleString()}</td>
+                    <td>${u.filename}</td>
+                    <td class="status-${u.status}">${u.status}</td>
+                    <td>${u.rows_processed ?? ""}</td>
+                    <td style="color:red">${u.error ? u.error.substring(0,200) : ""}</td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+document.getElementById("uploadBtn").addEventListener("click", async () => {
+  const f = document.getElementById("fileInput").files[0];
+  if (!f) {
+    alert("Pick a CSV file first");
+    return;
+  }
+  const fd = new FormData();
+  fd.append("file", f);
+  document.getElementById("msg").innerText = "Uploading...";
+  const res = await fetch("/upload", { method: "POST", body: fd });
+  if (!res.ok) {
+    const err = await res.json();
+    document.getElementById("msg").innerText = "Upload failed: " + err.detail;
+    return;
+  }
+  document.getElementById("msg").innerText = "Upload queued";
+  await fetchUploads();
+});
+
+// initial fetch + polling
+fetchUploads();
+setInterval(fetchUploads, 3000);
+</script>
+</body>
+</html>
